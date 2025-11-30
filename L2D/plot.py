@@ -11,8 +11,8 @@ show = True
 save = False
 save_file_type = '.pdf'
 # problem params
-n_j = 15
-n_m = 15
+n_j = 5
+n_m = 5
 l = 1
 h = 99
 stride = 50

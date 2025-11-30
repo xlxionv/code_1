@@ -7,6 +7,7 @@ import torch
 import time
 import torch.nn as nn
 import numpy as np
+from pathlib import Path
 from Params import configs
 from validation import validate
 
@@ -163,7 +164,9 @@ def main():
     from uniform_instance_gen import uni_instance_gen
     data_generator = uni_instance_gen
 
-    dataLoaded = np.load('./DataGen/generatedData' + str(configs.n_j) + '_' + str(configs.n_m) + '_Seed' + str(configs.np_seed_validation) + '.npy')
+    base_dir = Path(__file__).resolve().parent
+    data_path = base_dir / f'DataGen/generatedData{configs.n_j}_{configs.n_m}_Seed{configs.np_seed_validation}.npy'
+    dataLoaded = np.load(data_path)
     vali_data = []
     for i in range(dataLoaded.shape[0]):
         vali_data.append((dataLoaded[i][0], dataLoaded[i][1]))
@@ -187,6 +190,10 @@ def main():
               hidden_dim_actor=configs.hidden_dim_actor,
               num_mlp_layers_critic=configs.num_mlp_layers_critic,
               hidden_dim_critic=configs.hidden_dim_critic)
+
+    # Prepare rule trace log for validation runs during training
+    rule_log_path = Path(__file__).resolve().parent / "rule_trace_train.txt"
+    rule_log_path.write_text("Rule trace during PPO training validation\n")
 
     g_pool_step = g_pool_cal(graph_pool_type=configs.graph_pool_type,
                              batch_size=torch.Size([1, configs.n_j*configs.n_m, configs.n_j*configs.n_m]),
@@ -342,7 +349,9 @@ def main():
             # The `validate` function has been corrected to return the true, POSITIVE makespan.
             # Therefore, we no longer need to negate it. This ensures that the logged and printed
             # validation results are the actual, correct makespans.
-            vali_result = validate(vali_data, ppo.policy).mean()
+            with open(rule_log_path, "a") as f:
+                f.write(f"\n=== Episode {i_update + 1} ===\n")
+            vali_result = validate(vali_data, ppo.policy, log_path=str(rule_log_path), log_probs=True).mean()
             validation_log.append(vali_result)
             if vali_result < record:
                 torch.save(ppo.policy.state_dict(), './{}.pth'.format(
